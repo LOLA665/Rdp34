@@ -1,0 +1,45 @@
+name: Scheduled RTX 4090 Ti RDP Server with Randomized Start
+
+on:
+  schedule:
+    # Runs every hour from 6 AM to 11 AM (6 hours total)
+    - cron: "0 6-11 * * *"
+
+jobs:
+  start-rdp-server-for-2-minutes:
+    runs-on: [self-hosted, windows, gpu]
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v3
+
+    - name: Install NVIDIA drivers and setup Tailscale
+      shell: powershell
+      run: |
+        choco install nvidia-display-driver -y
+        nvidia-smi
+        choco install tailscale -y
+        tailscale up --accept-routes
+
+    - name: Enable Remote Desktop
+      shell: powershell
+      run: |
+        Set-ItemProperty -Path "HKLM:\System\CurrentControlSet\Control\Terminal Server" -Name "fDenyTSConnections" -Value 0
+        Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+
+    - name: Wait random seconds (0-120) before starting
+      shell: powershell
+      run: |
+        $randomDelay = Get-Random -Maximum 120
+        Start-Sleep -Seconds $randomDelay
+
+    - name: Keep RDP session active for 2 minutes
+      shell: powershell
+      run: Start-Sleep -Seconds 120
+
+    - name: Output Tailscale IP for RDP Access
+      shell: powershell
+      run: |
+        $tailscaleIp = tailscale ip -4
+        Write-Host "RDP accessible at Tailscale IP: $tailscaleIp"
+        
